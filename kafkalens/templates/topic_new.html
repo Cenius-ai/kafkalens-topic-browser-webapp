@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}New topic{% endblock %}
+{% block content %}
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/topics">Topics</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">New topic</span>
+  </nav>
+
+  <div class="page-head">
+    <div class="page-head__text">
+      <p class="chip-label">New topic</p>
+      <h1>Create a topic</h1>
+      <p class="page-head__meta">
+        The topic is written to the cluster model straight away and gets an empty partition set ready for messages.
+      </p>
+    </div>
+  </div>
+
+  <section class="panel panel--form" aria-labelledby="new-topic-form-title">
+    <h2 id="new-topic-form-title" class="visually-hidden">Topic details</h2>
+    <form class="form" method="post" action="/topics/new" id="new-topic-form" novalidate>
+      <div class="field{% if errors.name %} field--invalid{% endif %}">
+        <label for="name">Topic name</label>
+        <input
+          id="name"
+          name="name"
+          type="text"
+          value="{{ values.name }}"
+          autocomplete="off"
+          spellcheck="false"
+          maxlength="80"
+          aria-describedby="name-help{% if errors.name %} name-error{% endif %}"
+          {% if errors.name %}aria-invalid="true"{% endif %}
+          required
+        >
+        <p class="field__help" id="name-help">Letters, digits, dots, dashes and underscores. Up to 80 characters, e.g. <code class="code-inline">payments.retry</code>.</p>
+        <p class="field__error" id="name-error" {% if not errors.name %}hidden{% endif %}>{{ errors.name or '' }}</p>
+      </div>
+
+      <div class="form__grid">
+        <div class="field{% if errors.partitions %} field--invalid{% endif %}">
+          <label for="partitions">Partitions</label>
+          <input
+            id="partitions"
+            name="partitions"
+            type="number"
+            inputmode="numeric"
+            min="{{ partition_range[0] }}"
+            max="{{ partition_range[1] }}"
+            step="1"
+            value="{{ values.partitions }}"
+            aria-describedby="partitions-help{% if errors.partitions %} partitions-error{% endif %}"
+            {% if errors.partitions %}aria-invalid="true"{% endif %}
+            required
+          >
+          <p class="field__help" id="partitions-help">Whole number between {{ partition_range[0] }} and {{ partition_range[1] }}.</p>
+          <p class="field__error" id="partitions-error" {% if not errors.partitions %}hidden{% endif %}>{{ errors.partitions or '' }}</p>
+        </div>
+
+        <div class="field{% if errors.replication_factor %} field--invalid{% endif %}">
+          <label for="replication_factor">Replication factor</label>
+          <select
+            id="replication_factor"
+            name="replication_factor"
+            aria-describedby="replication-help{% if errors.replication_factor %} replication-error{% endif %}"
+            {% if errors.replication_factor %}aria-invalid="true"{% endif %}
+            required
+          >
+            {% for option in range(replication_range[0], replication_range[1] + 1) %}
+              <option value="{{ option }}" {% if values.replication_factor == option|string %}selected{% endif %}>{{ option }}</option>
+            {% endfor %}
+          </select>
+          <p class="field__help" id="replication-help">How many brokers hold each partition ({{ replication_range[0] }}–{{ replication_range[1] }}).</p>
+          <p class="field__error" id="replication-error" {% if not errors.replication_factor %}hidden{% endif %}>{{ errors.replication_factor or '' }}</p>
+        </div>
+      </div>
+
+      <div class="form-alert" id="form-error" role="alert" {% if not form_message %}hidden{% endif %}>{{ form_message }}</div>
+
+      <div class="form__actions">
+        <button class="btn btn--primary" type="submit" id="new-topic-submit">Create topic</button>
+        <a class="btn btn--ghost" href="/topics">Cancel</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}
+{% block scripts %}
+  <script src="/static/js/topic_admin.js" defer></script>
+{% endblock %}

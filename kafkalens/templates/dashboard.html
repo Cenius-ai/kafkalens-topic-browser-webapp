@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Cluster overview{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div class="page-head__text">
+      <p class="chip-label">Cluster overview</p>
+      <h1>Cluster at a glance</h1>
+      <p class="page-head__meta">
+        Modelled cluster <strong>local-dev</strong> · snapshot {{ now_iso|humanize }} ·
+        {{ counts.topics|format_int }} topics, {{ counts.groups|format_int }} consumer groups
+      </p>
+    </div>
+    <div class="page-head__actions">
+      <a class="btn btn--secondary" href="/groups">Review consumer lag</a>
+      <a class="btn btn--primary" href="/topics/new">New topic</a>
+    </div>
+  </div>
+
+  {% if counts.topics == 0 %}
+    <section class="panel panel--empty">
+      <h2>No topics on this cluster yet</h2>
+      <p>Every topic, partition and message browser view starts from a topic. Create the first one to see the cluster take shape.</p>
+      <div class="panel__actions">
+        <a class="btn btn--primary" href="/topics/new">Create a topic</a>
+        <a class="btn btn--secondary" href="/topics">Browse the Topics page</a>
+      </div>
+    </section>
+  {% else %}
+    <section class="bento" aria-label="Cluster summary">
+      <article class="cell cell--stat">
+        <p class="chip-label chip-label--muted">Topics</p>
+        <p class="stat__value">{{ counts.topics|format_int }}</p>
+        <p class="stat__meta">{{ counts.partitions|format_int }} partitions across the cluster</p>
+      </article>
+      <article class="cell cell--stat">
+        <p class="chip-label chip-label--muted">Partitions</p>
+        <p class="stat__value">{{ counts.partitions|format_int }}</p>
+        <p class="stat__meta">{{ (counts.partitions / counts.topics)|round(1) }} per topic on average</p>
+      </article>
+      <article class="cell cell--stat">
+        <p class="chip-label chip-label--muted">Retained messages</p>
+        <p class="stat__value">{{ counts.messages|format_int }}</p>
+        <p class="stat__meta">Across every partition in the log</p>
+      </article>
+      <article class="cell cell--stat cell--accent">
+        <p class="chip-label">Consumer lag</p>
+        <p class="stat__value">{{ counts.total_lag|format_int }}</p>
+        <p class="stat__meta">{{ counts.groups|format_int }} consumer groups · messages behind</p>
+      </article>
+    </section>
+
+    <div class="bento bento--split">
+      <section class="cell panel" aria-labelledby="falling-behind-title">
+        <header class="panel__head">
+          <div>
+            <p class="chip-label chip-label--muted">Hotspots</p>
+            <h2 id="falling-behind-title">Falling behind</h2>
+          </div>
+          <a class="link" href="/groups">All groups</a>
+        </header>
+        {% if lagging_groups %}
+          <ul class="lag-list">
+            {% for group in lagging_groups %}
+              <li>
+                <a class="lag-list__row" href="/groups/{{ group.name }}">
+                  <span class="lag-list__name">{{ group.name }}</span>
+                  <span class="badge badge--state">{{ group.state }}</span>
+                  <span class="lag-list__bar" aria-hidden="true">
+                    <svg viewBox="0 0 100 8" preserveAspectRatio="none" focusable="false">
+                      <rect width="{{ group.total_lag|bar_percent(max_lag) }}" height="8" rx="4" class="sev-fill sev-{{ group.total_lag|severity }}"></rect>
+                    </svg>
+                  </span>
+                  <span class="num lag-list__value">{{ group.total_lag|format_int }}</span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="empty-inline">Every consumer group is caught up. No lag to report right now.</p>
+        {% endif %}
+      </section>
+
+      <section class="cell panel" aria-labelledby="recent-topics-title">
+        <header class="panel__head">
+          <div>
+            <p class="chip-label chip-label--muted">Recently created</p>
+            <h2 id="recent-topics-title">Newest topics</h2>
+          </div>
+          <a class="link" href="/topics">All topics</a>
+        </header>
+        <ul class="topic-list">
+          {% for topic in recent_topics %}
+            <li>
+              <a class="topic-list__row" href="/topics/{{ topic.name }}">
+                <span class="topic-list__name">{{ topic.name }}</span>
+                <span class="badge badge--rf">RF {{ topic.replication_factor }}</span>
+                <span class="topic-list__meta">{{ topic.partition_count }} partition{% if topic.partition_count != 1 %}s{% endif %}</span>
+                <span class="topic-list__meta">{{ topic.created_at|humanize }}</span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+
+    <section class="cell panel panel--full" aria-labelledby="message-mix-title">
+      <header class="panel__head">
+        <div>
+          <p class="chip-label chip-label--muted">Log composition</p>
+          <h2 id="message-mix-title">Retained messages by topic</h2>
+        </div>
+        <p class="panel__note">{{ counts.messages|format_int }} messages retained</p>
+      </header>
+      <div class="table-wrap">
+        <table class="table table--dense">
+          <caption class="visually-hidden">Retained message count per topic with a relative bar</caption>
+          <thead>
+            <tr>
+              <th scope="col">Topic</th>
+              <th scope="col" class="num">Partitions</th>
+              <th scope="col" class="num">Messages</th>
+              <th scope="col">Share of log</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for topic in topics %}
+              <tr>
+                <th scope="row"><a class="link" href="/topics/{{ topic.name }}">{{ topic.name }}</a></th>
+                <td class="num">{{ topic.partition_count }}</td>
+                <td class="num">{{ topic.message_count|format_int }}</td>
+                <td>
+                  <span class="bar" aria-hidden="true">
+                    <svg viewBox="0 0 100 8" preserveAspectRatio="none" focusable="false">
+                      <rect width="{{ topic.message_count|bar_percent(max_messages) }}" height="8" rx="4" class="bar__fill"></rect>
+                    </svg>
+                  </span>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Messages · {{ topic.name }}{% endblock %}
+{% block content %}
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/topics">Topics</a>
+    <span aria-hidden="true">/</span>
+    <a href="/topics/{{ topic.name }}">{{ topic.name }}</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Messages</span>
+  </nav>
+
+  <div class="page-head">
+    <div class="page-head__text">
+      <p class="chip-label">Message browser</p>
+      <h1>Messages in {{ topic.name }}</h1>
+      <p class="page-head__meta">
+        Newest first · {{ total_in_view|format_int }} messages in this view ·
+        {{ topic.partition_count }} partitions in total
+        {% if newest_timestamp %}· newest {{ newest_timestamp }}{% endif %}
+      </p>
+    </div>
+    <div class="page-head__actions">
+      <a class="btn btn--secondary" href="/topics/{{ topic.name }}">Partition table</a>
+    </div>
+  </div>
+
+  <nav class="chip-row chip-row--filter" aria-label="Filter by partition">
+    <a
+      class="chip{% if selected_partition is none %} chip--active{% endif %}"
+      href="/topics/{{ topic.name }}/messages"
+      {% if selected_partition is none %}aria-current="page"{% endif %}
+    >All partitions</a>
+    {% for partition in partitions %}
+      <a
+        class="chip{% if selected_partition == partition.partition_index %} chip--active{% endif %}"
+        href="/topics/{{ topic.name }}/messages?partition={{ partition.partition_index }}"
+        {% if selected_partition == partition.partition_index %}aria-current="page"{% endif %}
+      >p{{ partition.partition_index }}<span class="chip__meta">{{ partition.message_count }}</span></a>
+    {% endfor %}
+  </nav>
+
+  <section class="panel" aria-labelledby="message-list-title">
+    <header class="panel__head">
+      <div>
+        <h2 id="message-list-title">Message log</h2>
+        <p class="panel__note" id="message-progress">
+          Showing the newest {{ messages|length }} of {{ total_in_view|format_int }} messages.
+          Select a row to see the full key and value.
+        </p>
+      </div>
+      <p class="panel__note">Key · value · offset</p>
+    </header>
+
+    {% if messages %}
+      <ol class="message-list" id="message-list" start="{{ messages[0].offset + 1 }}">
+        {% for message in messages %}
+          <li>
+            <details class="message" data-message-id="{{ message.id }}">
+              <summary class="message__summary">
+                <span class="message__meta">
+                  <span class="message__offset">offset {{ message.offset|format_int }}</span>
+                  <span class="message__partition">p{{ message.partition }}</span>
+                </span>
+                <span class="message__key" title="Message key">{{ message.key or '—' }}</span>
+                <span class="message__preview">{{ message.value_preview }}</span>
+                <span class="message__time" title="{{ message.timestamp|format_datetime }}">{{ message.timestamp_clock }}</span>
+              </summary>
+              <div class="message__body">
+                <dl class="kv">
+                  <div class="kv__row">
+                    <dt>Key</dt>
+                    <dd><code class="code-inline">{{ message.key or '—' }}</code></dd>
+                  </div>
+                  <div class="kv__row">
+                    <dt>Partition</dt>
+                    <dd>{{ message.partition }}</dd>
+                  </div>
+                  <div class="kv__row">
+                    <dt>Offset</dt>
+                    <dd>{{ message.offset|format_int }}</dd>
+                  </div>
+                  <div class="kv__row">
+                    <dt>Timestamp</dt>
+                    <dd>{{ message.timestamp|format_datetime }} <span class="muted">({{ message.timestamp_human }})</span></dd>
+                  </div>
+                </dl>
+                <div class="code-block">
+                  <p class="code-block__label">Value</p>
+                  <pre><code>{{ message.value_pretty }}</code></pre>
+                </div>
+              </div>
+            </details>
+          </li>
+        {% endfor %}
+      </ol>
+
+      <div
+        class="load-more"
+        id="load-more"
+        data-topic="{{ topic.name }}"
+        data-partition="{% if selected_partition is not none %}{{ selected_partition }}{% endif %}"
+        data-before="{{ next_before or '' }}"
+        data-total="{{ total_in_view }}"
+        data-has-more="{{ 'true' if has_more else 'false' }}"
+      >
+        <button class="btn btn--secondary" type="button" id="load-more-button" data-js-only hidden>Load more messages</button>
+        <a class="btn btn--secondary" id="load-more-link" data-no-js href="{{ more_href }}" {% if not has_more %}hidden{% endif %}>Load more messages</a>
+        <p class="panel__note" id="load-more-note" {% if has_more %}hidden{% endif %}>
+          End of retained history for this view.
+        </p>
+        <p class="form-alert" id="load-more-error" role="alert" hidden></p>
+      </div>
+    {% else %}
+      <div class="panel panel--empty">
+        {% if selected_partition is not none %}
+          <h2>Partition p{{ selected_partition }} has no messages</h2>
+          <p>This partition has not received any messages yet. Try another partition or switch back to all partitions.</p>
+          <a class="btn btn--secondary" href="/topics/{{ topic.name }}/messages">Show all partitions</a>
+        {% else %}
+          <h2>No messages in {{ topic.name }} yet</h2>
+          <p>Nothing has been produced to this topic. Messages appear here as soon as a producer writes to it.</p>
+          <a class="btn btn--secondary" href="/topics/{{ topic.name }}">Back to the partition table</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}
+{% block scripts %}
+  <script src="/static/js/messages.js" defer></script>
+{% endblock %}

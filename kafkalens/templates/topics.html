@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Topics{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div class="page-head__text">
+      <p class="chip-label">Topics</p>
+      <h1>Topic catalogue</h1>
+      <p class="page-head__meta">
+        {{ topics|length }} topics · {{ total_partitions|format_int }} partitions ·
+        {{ total_messages|format_int }} retained messages
+      </p>
+    </div>
+    <div class="page-head__actions">
+      <a class="btn btn--primary" href="/topics/new">New topic</a>
+    </div>
+  </div>
+
+  {% if not topics %}
+    <section class="panel panel--empty">
+      <h2>No topics on this cluster yet</h2>
+      <p>A topic is the named stream everything else hangs off. Create one to get a partition table and a message browser.</p>
+      <a class="btn btn--primary" href="/topics/new">Create a topic</a>
+    </section>
+  {% else %}
+    <section class="panel" aria-labelledby="topic-table-title">
+      <header class="panel__head">
+        <div>
+          <h2 id="topic-table-title">All topics</h2>
+          <p class="panel__note" id="topic-count" data-total="{{ topics|length }}">
+            Showing all {{ topics|length }} topics. Click a column header to sort.
+          </p>
+        </div>
+        <noscript>
+          <p class="panel__note">Filtering and sorting need JavaScript — the table below lists every topic.</p>
+        </noscript>
+        <div class="field field--inline">
+          <label class="visually-hidden" for="topic-filter">Filter topics by name</label>
+          <input
+            id="topic-filter"
+            type="search"
+            name="filter"
+            placeholder="Filter by name…"
+            autocomplete="off"
+            spellcheck="false"
+          >
+        </div>
+      </header>
+
+      <div class="table-wrap">
+        <table class="table table--topics" id="topic-table">
+          <caption class="visually-hidden">Topics with partition count, replication factor and retained message count</caption>
+          <thead>
+            <tr>
+              <th scope="col" aria-sort="ascending">
+                <button class="sort-button" type="button" data-sort-key="name" data-sort-kind="text">
+                  Topic <span class="sort-indicator" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" class="num" aria-sort="none">
+                <button class="sort-button" type="button" data-sort-key="partitions" data-sort-kind="number">
+                  Partitions <span class="sort-indicator" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" class="num" aria-sort="none">
+                <button class="sort-button" type="button" data-sort-key="replication" data-sort-kind="number">
+                  Replication <span class="sort-indicator" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" class="num" aria-sort="none">
+                <button class="sort-button" type="button" data-sort-key="messages" data-sort-kind="number">
+                  Messages <span class="sort-indicator" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" class="num">Created</th>
+            </tr>
+          </thead>
+          <tbody id="topic-table-body">
+            {% for topic in topics %}
+              <tr
+                data-name="{{ topic.name }}"
+                data-partitions="{{ topic.partition_count }}"
+                data-replication="{{ topic.replication_factor }}"
+                data-messages="{{ topic.message_count }}"
+              >
+                <th scope="row">
+                  <a class="link topic-name" href="/topics/{{ topic.name }}">{{ topic.name }}</a>
+                  <span class="topic-sub">{{ topic.cleanup_policy }} cleanup</span>
+                </th>
+                <td class="num">{{ topic.partition_count }}</td>
+                <td class="num"><span class="badge badge--rf">RF {{ topic.replication_factor }}</span></td>
+                <td class="num">{{ topic.message_count|format_int }}</td>
+                <td class="num muted" title="{{ topic.created_at|format_datetime }}">{{ topic.created_at|humanize }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <p class="empty-inline" id="topic-empty" hidden>
+        No topics match <strong id="topic-empty-term"></strong>.
+        <button class="link-button" type="button" id="topic-filter-clear-empty">Clear filter</button>
+      </p>
+    </section>
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="/static/js/topics.js" defer></script>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body_class %}page-auth{% endblock %}
+{% block content %}
+  <section class="auth-card" aria-labelledby="auth-title">
+    <p class="chip-label">Kafkalens</p>
+    <h1 id="auth-title">Sign in to the cluster</h1>
+    <p class="auth-card__lede">
+      Explore topics, partitions, messages and consumer-group lag for the modelled
+      <strong>local-dev</strong> cluster.
+    </p>
+
+    {% if notice %}
+      <p class="form-notice" role="status">{{ notice }}</p>
+    {% endif %}
+
+    <form class="auth-form" id="login-form" method="post" action="/login" novalidate>
+      <input type="hidden" name="next" value="{{ next_path }}">
+
+      <div class="field{% if field_errors.email %} field--invalid{% endif %}">
+        <label for="email">Email</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          inputmode="email"
+          autocomplete="username"
+          spellcheck="false"
+          value="{{ email_value }}"
+          {% if field_errors.email %}aria-invalid="true" aria-describedby="email-error"{% endif %}
+          required
+        >
+        <p class="field__error" id="email-error" {% if not field_errors.email %}hidden{% endif %}>{{ field_errors.email or '' }}</p>
+      </div>
+
+      <div class="field{% if field_errors.password %} field--invalid{% endif %}">
+        <label for="password">Password</label>
+        <div class="field__with-action">
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            {% if field_errors.password %}aria-invalid="true" aria-describedby="password-error"{% endif %}
+            required
+          >
+          <button class="btn btn--ghost btn--sm field__action" type="button" id="password-toggle" aria-pressed="false" aria-controls="password" data-js-only hidden>Show</button>
+        </div>
+        <p class="field__error" id="password-error" {% if not field_errors.password %}hidden{% endif %}>{{ field_errors.password or '' }}</p>
+      </div>
+
+      <div class="form-alert" id="login-error" role="alert" {% if not form_message %}hidden{% endif %}>{{ form_message }}</div>
+
+      <button class="btn btn--primary btn--block" type="submit" id="login-submit">Sign in</button>
+    </form>
+
+    <div class="auth-card__demo">
+      <p class="auth-card__demo-label">Demo account</p>
+      <p class="auth-card__demo-value">Demo: <code>cenius@cenius.ai</code> / <code>cenius</code></p>
+      <button class="btn btn--secondary btn--sm" type="button" id="use-demo-account" data-js-only hidden>Use demo account</button>
+    </div>
+  </section>
+{% endblock %}
+{% block scripts %}
+  <script src="/static/js/login.js" defer></script>
+{% endblock %}

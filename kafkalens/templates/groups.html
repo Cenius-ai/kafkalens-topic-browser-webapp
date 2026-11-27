@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Consumer groups{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div class="page-head__text">
+      <p class="chip-label">Consumer groups</p>
+      <h1>Consumer groups</h1>
+      <p class="page-head__meta">
+        {{ groups|length }} groups · {{ total_lag|format_int }} messages of total lag · sorted by lag, highest first
+      </p>
+    </div>
+    <div class="page-head__actions">
+      <a class="btn btn--secondary" href="/topics">Browse topics</a>
+    </div>
+  </div>
+
+  {% if not groups %}
+    <section class="panel panel--empty">
+      <h2>No consumer groups yet</h2>
+      <p>
+        Groups appear once consumers commit offsets. Start a consumer against a topic and its
+        committed offsets will show up here with per-partition lag.
+      </p>
+      <a class="btn btn--secondary" href="/topics">Look at the topics</a>
+    </section>
+  {% else %}
+    <section class="panel" aria-labelledby="group-table-title">
+      <header class="panel__head">
+        <div>
+          <h2 id="group-table-title">Group health</h2>
+          <p class="panel__note">Total lag is the sum of every partition the group has committed against.</p>
+        </div>
+      </header>
+      <div class="table-wrap">
+        <table class="table table--groups">
+          <caption class="visually-hidden">Consumer groups sorted by total lag, highest first</caption>
+          <thead>
+            <tr>
+              <th scope="col">Group</th>
+              <th scope="col">State</th>
+              <th scope="col" class="num">Members</th>
+              <th scope="col">Topics</th>
+              <th scope="col" class="num" aria-sort="descending">Total lag ↓</th>
+              <th scope="col"><span class="visually-hidden">Trend</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for group in groups %}
+              <tr>
+                <th scope="row"><a class="link" href="/groups/{{ group.name }}">{{ group.name }}</a></th>
+                <td><span class="badge badge--state badge--{{ group.state|lower }}">{{ group.state }}</span></td>
+                <td class="num">{{ group.member_count }}</td>
+                <td>
+                  {% if group.topics %}
+                    <span class="topic-tags">
+                      {% for topic_name in group.topics %}
+                        <a class="tag" href="/topics/{{ topic_name }}">{{ topic_name }}</a>
+                      {% endfor %}
+                    </span>
+                  {% else %}
+                    <span class="muted">No committed topics</span>
+                  {% endif %}
+                </td>
+                <td class="num">
+                  {% if group.total_lag > 0 %}
+                    <span class="lag-value sev-text sev-{{ group.total_lag|severity }}">{{ group.total_lag|format_int }}</span>
+                  {% else %}
+                    <span class="lag-value lag-value--ok">0 · caught up</span>
+                  {% endif %}
+                </td>
+                <td class="table__bar">
+                  <span class="bar" aria-hidden="true">
+                    <svg viewBox="0 0 100 8" preserveAspectRatio="none" focusable="false">
+                      <rect width="{{ group.total_lag|bar_percent(max_lag) }}" height="8" rx="4" class="sev-fill sev-{{ group.total_lag|severity }}"></rect>
+                    </svg>
+                  </span>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

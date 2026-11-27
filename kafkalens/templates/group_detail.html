@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }}{% endblock %}
+{% block content %}
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/groups">Consumer groups</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ group.name }}</span>
+  </nav>
+
+  <div class="page-head">
+    <div class="page-head__text">
+      <p class="chip-label">Consumer group</p>
+      <h1>{{ group.name }}</h1>
+      <ul class="chip-row" aria-label="Group summary">
+        <li class="badge badge--state badge--{{ group.state|lower }}">{{ group.state }}</li>
+        <li class="badge">{{ group.member_count }} member{% if group.member_count != 1 %}s{% endif %}</li>
+        <li class="badge">{{ topic_count }} topic{% if topic_count != 1 %}s{% endif %}</li>
+        <li class="badge">{{ group.partition_count }} committed partition{% if group.partition_count != 1 %}s{% endif %}</li>
+        <li class="badge">Offsets updated {{ group.updated_at|humanize }}</li>
+      </ul>
+    </div>
+    <div class="page-head__actions">
+      <a class="btn btn--secondary" href="/groups">All groups</a>
+    </div>
+  </div>
+
+  <section class="bento bento--split" aria-label="Lag summary and trend">
+    <article class="cell cell--stat cell--accent">
+      <p class="chip-label">Total lag</p>
+      <p class="stat__value">{{ group.total_lag|format_int }}</p>
+      <p class="stat__meta">
+        {% if group.total_lag > 0 %}
+          Messages behind across {{ group.partition_count }} partitions
+        {% else %}
+          Fully caught up — no messages behind
+        {% endif %}
+      </p>
+    </article>
+
+    <article class="cell panel" aria-labelledby="trend-title">
+      <header class="panel__head">
+        <div>
+          <p class="chip-label chip-label--muted">Lag trend</p>
+          <h2 id="trend-title">Total lag over time</h2>
+        </div>
+        {% if trend.available %}
+          <p class="delta delta--{{ trend.direction }}">
+            {% if trend.direction == 'up' %}▲{% elif trend.direction == 'down' %}▼{% else %}●{% endif %}
+            {{ trend.delta|abs|format_int }}
+            <span class="delta__label">vs 1h ago</span>
+          </p>
+        {% endif %}
+      </header>
+
+      {% if trend.available %}
+        <figure class="trend" id="lag-trend">
+          <svg
+            class="sparkline"
+            viewBox="0 0 {{ trend.width }} {{ trend.height }}"
+            role="img"
+            aria-label="Total lag for {{ group.name }} across the last {{ trend.points|length }} hourly samples"
+          >
+            {% for line in [37.5, 75, 112.5] %}
+              <line class="sparkline__grid" x1="0" y1="{{ line }}" x2="{{ trend.width }}" y2="{{ line }}"></line>
+            {% endfor %}
+            <path class="sparkline__area" d="{{ trend.area }}"></path>
+            <polyline class="sparkline__line" points="{{ trend.polyline }}"></polyline>
+            {% for point in trend.points %}
+              <circle
+                class="sparkline__point"
+                cx="{{ point.x }}"
+                cy="{{ point.y }}"
+                r="7"
+                tabindex="0"
+                data-lag="{{ point.lag }}"
+                data-label="{{ point.label }}"
+                aria-label="{{ point.label }}: total lag {{ point.lag|format_int }}"
+              ></circle>
+            {% endfor %}
+          </svg>
+          <figcaption class="trend__caption">
+            <span class="trend__range">{{ trend.first_label }} → {{ trend.last_label }} UTC · {{ trend.points|length }} hourly samples</span>
+            <span class="muted">peak {{ trend.high|format_int }} · low {{ trend.low|format_int }}</span>
+          </figcaption>
+          <p class="trend__tooltip" id="trend-tooltip" aria-live="polite">
+            Hover or focus a point to read its sample.
+          </p>
+        </figure>
+      {% else %}
+        <p class="empty-inline">
+          Not enough history yet — the sparkline draws once this group has been sampled twice.
+        </p>
+      {% endif %}
+    </article>
+  </section>
+
+  {% if not lag_rows %}
+    <section class="panel panel--empty">
+      <h2>{{ group.name }} has not committed offsets yet</h2>
+      <p>
+        A group only appears in the lag table once its consumers commit an offset. Until then there
+        is no partition state to show.
+      </p>
+      <a class="btn btn--secondary" href="/topics">Browse topics</a>
+    </section>
+  {% else %}
+    <section class="panel" aria-labelledby="lag-table-title">
+      <header class="panel__head">
+        <div>
+          <h2 id="lag-table-title">Per-partition lag</h2>
+          <p class="panel__note">Committed offset against the log-end offset for each partition this group consumes.</p>
+        </div>
+        <p class="panel__note">Sorted by lag, highest first</p>
+      </header>
+      <div class="table-wrap">
+        <table class="table table--lag">
+          <caption class="visually-hidden">Per-partition committed offset, log-end offset and lag for {{ group.name }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Partition</th>
+              <th scope="col" class="num">Committed</th>
+              <th scope="col" class="num">Log end</th>
+              <th scope="col" class="num">Lag</th>
+              <th scope="col">Severity</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          {% for topic_name, rows in lag_by_topic.items() %}
+            <tbody>
+              <tr class="table__group">
+                <th scope="colgroup" colspan="6">
+                  <a class="link" href="/topics/{{ topic_name }}">{{ topic_name }}</a>
+                  <span class="muted">{{ rows|length }} partition{% if rows|length != 1 %}s{% endif %}</span>
+                </th>
+              </tr>
+              {% for row in rows %}
+                <tr>
+                  <th scope="row">p{{ row.partition_index }}</th>
+                  <td class="num">{{ row.committed_offset|format_int }}</td>
+                  <td class="num">{{ row.log_end_offset|format_int }}</td>
+                  <td class="num">
+                    <span class="lag-value sev-text sev-{{ row.lag|severity }}">{{ row.lag|format_int }}</span>
+                  </td>
+                  <td class="table__bar">
+                    <span class="bar" aria-hidden="true">
+                      <svg viewBox="0 0 100 8" preserveAspectRatio="none" focusable="false">
+                        <rect width="{{ row.lag|bar_percent(max_lag) }}" height="8" rx="4" class="sev-fill sev-{{ row.lag|severity }}"></rect>
+                      </svg>
+                    </span>
+                    <span class="visually-hidden">Lag {{ row.lag|format_int }}, severity {{ row.lag|severity }}</span>
+                  </td>
+                  <td class="table__actions">
+                    <a class="link" href="/topics/{{ topic_name }}/messages?partition={{ row.partition_index }}">Browse messages</a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          {% endfor %}
+        </table>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="/static/js/sparkline.js" defer></script>
+{% endblock %}

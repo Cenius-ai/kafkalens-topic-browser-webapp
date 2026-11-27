@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ topic.name }}{% endblock %}
+{% block content %}
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/topics">Topics</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ topic.name }}</span>
+  </nav>
+
+  <div class="page-head">
+    <div class="page-head__text">
+      <p class="chip-label">Topic</p>
+      <h1>{{ topic.name }}</h1>
+      <ul class="chip-row" aria-label="Topic summary">
+        <li class="badge badge--rf">Replication factor {{ topic.replication_factor }}</li>
+        <li class="badge">{{ topic.partition_count }} partitions</li>
+        <li class="badge">{{ topic.message_count|format_int }} retained messages</li>
+        <li class="badge">{{ topic.cleanup_policy }} cleanup</li>
+        <li class="badge">Created {{ topic.created_at|humanize }}</li>
+      </ul>
+    </div>
+    <div class="page-head__actions">
+      <a class="btn btn--secondary" href="/topics/{{ topic.name }}/messages">Browse messages</a>
+      <button class="btn btn--destructive" type="button" data-dialog-open="delete-topic-dialog">Delete topic</button>
+      <noscript>
+        <form method="post" action="/topics/{{ topic.name }}/delete">
+          <button class="btn btn--destructive" type="submit">Delete topic</button>
+        </form>
+      </noscript>
+    </div>
+  </div>
+
+  {% if not partitions %}
+    <section class="panel panel--empty">
+      <h2>This topic has no partitions yet</h2>
+      <p>An uninitialised topic cannot accept messages. Delete it and create it again with at least one partition.</p>
+      <a class="btn btn--secondary" href="/topics">Back to topics</a>
+    </section>
+  {% else %}
+    <section class="panel" aria-labelledby="partition-table-title">
+      <header class="panel__head">
+        <div>
+          <h2 id="partition-table-title">Partitions</h2>
+          <p class="panel__note">Leaders, log-end offsets and retained size per partition.</p>
+        </div>
+        <p class="panel__note">{{ partitions|length }} partitions</p>
+      </header>
+      <div class="table-wrap">
+        <table class="table">
+          <caption class="visually-hidden">Partition breakdown for {{ topic.name }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Partition</th>
+              <th scope="col">Leader</th>
+              <th scope="col" class="num">Log-end offset</th>
+              <th scope="col" class="num">Retained messages</th>
+              <th scope="col" class="num">Size</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for partition in partitions %}
+              <tr>
+                <th scope="row">p{{ partition.partition_index }}</th>
+                <td><code class="code-inline">{{ partition.leader }}</code></td>
+                <td class="num">{{ partition.log_end_offset|format_int }}</td>
+                <td class="num">{{ partition.message_count|format_int }}</td>
+                <td class="num muted">{{ partition.size_bytes|format_bytes }}</td>
+                <td class="table__actions">
+                  <a class="link" href="/topics/{{ topic.name }}/messages?partition={{ partition.partition_index }}">Browse messages</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+
+  <dialog class="dialog" id="delete-topic-dialog" aria-labelledby="delete-topic-title">
+    <form class="dialog__form" method="post" action="/topics/{{ topic.name }}/delete">
+      <h2 id="delete-topic-title">Delete {{ topic.name }}?</h2>
+      <p>
+        This removes the topic, its {{ topic.partition_count }} partitions,
+        {{ topic.message_count|format_int }} retained messages and every consumer-group
+        offset committed against it. This cannot be undone.
+      </p>
+      <div class="dialog__actions">
+        <button class="btn btn--secondary" type="button" data-dialog-close>Cancel</button>
+        <button class="btn btn--destructive" type="submit">Delete topic</button>
+      </div>
+    </form>
+  </dialog>
+{% endblock %}
+{% block scripts %}
+  <script src="/static/js/topic_admin.js" defer></script>
+{% endblock %}
